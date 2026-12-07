@@ -4,9 +4,9 @@
 
 Videonun ya da ses kaydının konuşmasındaki **"eee", "ııı", "hmm"** gibi dolguları bulur ve iki iş yapar:
 
-- **🧹 Sesimi temizle** (konuşma ve dublaj dili aynıyken): seslendirme yapılmaz. Kaydında yalnızca dolguların
+- **🧹 Temizle** sekmesi: seslendirme yapılmaz. Kaydında yalnızca dolguların
   olduğu anlar sessizliğe çevrilir; ses **tamamen senin sesin** kalır, geri kalan her örnek orijinalle aynıdır.
-- **🎙 Dublaj** (dil farklıyken): konuşma o dile çevrilip yapay zekâ sesiyle seslendirilir.
+- **🎙 Dublaj** sekmesi: konuşma seçtiğin dile çevrilip yapay zekâ sesiyle seslendirilir.
 
 İkisinde de çıktı **kaynakla birebir aynı sürededir**: video senkronu bozulmaz.
 
@@ -33,7 +33,7 @@ Programı kaldırmak bu klasörü silmez.
 
 ## Nasıl çalışır?
 
-**Sesimi temizle:** ses kelime zamanlarıyla yazıya dökülür; dökümde yazan dolgular ve iki kelime arasındaki
+**Temizle:** ses kelime zamanlarıyla yazıya dökülür; dökümde yazan dolgular ve iki kelime arasındaki
 sesli boşluklar bulunur. Bu anlar, komşu kelimelere taşmadan ve kenarları 12 ms'de yumuşatılarak susturulur.
 Kanallar (stereo) korunur, çıktı 48 kHz WAV'dır.
 
@@ -97,7 +97,7 @@ YouDub/
 │       ├── stil.css              Görünüm
 │       ├── youdub.ico / .png     Program simgesi
 │       └── js/
-│           ├── app.js            İki sayfa: 🎙 Dublaj (kaynak, ayarlar, sonuç) · 🔑 API hesapları
+│           ├── app.js            Üç sekme: 🎙 Dublaj · 🧹 Temizle · 🔑 API hesapları
 │           ├── akis.js           Ana akış: döküm → dolgu → blok → çeviri → okuma → yerleştirme
 │           ├── dokum.js          Gemini 3.5 Transcribe ile kelime zamanlı döküm
 │           ├── bloklar.js        Dolgular, bloklar, pencere/bütçe, yerleştirme, karışım, SRT (saf)
