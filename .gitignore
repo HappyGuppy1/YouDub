@@ -1,0 +1,10 @@
+# bağımlılıklar ve derleme çıktısı
+/node_modules/
+/dist/
+# kullanıcı verisi asla depoya girmez (program bunu Belgeler\YouDub'a yazar)
+/Ayarlar/
+/Ciktilar/
+/Kayitlar/
+api-hesaplari.txt
+*.log
+.env

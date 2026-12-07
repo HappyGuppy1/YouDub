@@ -1,0 +1,44 @@
+{
+  "name": "youdub",
+  "version": "0.1.0",
+  "description": "Sesi yazıya döker, 'ııı' gibi dolguları keser ve dublajı kaynakla birebir aynı sürede kurar",
+  "main": "src/main.js",
+  "type": "module",
+  "scripts": {
+    "baslat": "electron .",
+    "sunucu": "node src/gelistirici.js",
+    "test": "node --test",
+    "paketle": "electron-builder --win nsis"
+  },
+  "devDependencies": {
+    "electron": "^45.4.1",
+    "electron-builder": "^26.18.0"
+  },
+  "productName": "YouDub",
+  "author": "HappyGuppy1",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/HappyGuppy1/YouDub.git"
+  },
+  "build": {
+    "appId": "com.happyguppy1.youdub",
+    "productName": "YouDub",
+    "directories": { "output": "dist" },
+    "files": ["src/**/*", "package.json"],
+    "win": { "target": "nsis", "icon": "src/arayuz/youdub.ico" },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "YouDub",
+      "artifactName": "YouDub-Setup-${version}.exe",
+      "installerIcon": "src/arayuz/youdub.ico",
+      "uninstallerIcon": "src/arayuz/youdub.ico",
+      "language": "1055",
+      "deleteAppDataOnUninstall": false
+    }
+  }
+}

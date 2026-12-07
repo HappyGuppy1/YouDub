@@ -1,0 +1,48 @@
+# Windows kurulum dosyasını (YouDub-Setup-x.y.z.exe) üretir.
+#   · Her yüklemede: testler + kurulum dosyası, "Actions" sayfasında indirilebilir (artifact).
+#   · "v" ile başlayan bir etiket gönderilince (ör. v0.1.0): aynı dosya Releases sayfasına da konur.
+name: Kurulum dosyası
+
+on:
+  push:
+    branches: [main]
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Bağımlılıklar
+        run: npm ci
+
+      - name: Testler
+        run: npm test
+
+      - name: Kurulum dosyasını üret
+        run: npm run paketle -- --publish never
+
+      - name: Dosyayı sakla (Actions › bu çalışma › Artifacts)
+        uses: actions/upload-artifact@v4
+        with:
+          name: YouDub-Setup
+          path: dist/YouDub-Setup-*.exe
+          if-no-files-found: error
+
+      - name: Sürüm yayınla (yalnızca v* etiketinde)
+        if: startsWith(github.ref, 'refs/tags/v')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/YouDub-Setup-*.exe
+          generate_release_notes: true
