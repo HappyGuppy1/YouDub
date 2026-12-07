@@ -28,8 +28,15 @@ const hesapAd = h("input", { type: "text", placeholder: "Hesap adı (ör. kişis
 const anahtar1 = h("input", { type: "password", placeholder: "Gemini API anahtarı (AIza…)", autocomplete: "off" });
 const anahtar2 = h("input", { type: "password", placeholder: "Cloudflare API token", autocomplete: "off", hidden: true });
 const ekleDurum = h("p", { class: "durum" });
+// Anahtar oluşturma sayfaları: düğme varsayılan tarayıcıda açar (src/main.js dış bağlantıları tarayıcıya gönderir).
+const OLUSTURMA = {
+  gemini: ["https://aistudio.google.com/apikey", "🔗 Gemini API anahtarı oluştur"],
+  cloudflare: ["https://dash.cloudflare.com/?to=/:account/api-tokens", "🔗 Cloudflare API token oluştur"],
+};
+const olusturDugme = h("a", { class: "dugme kucuk", target: "_blank", rel: "noopener", href: OLUSTURMA.gemini[0] }, OLUSTURMA.gemini[1]);
 hizmetSec.onchange = () => {
   const cf = hizmetSec.value === "cloudflare";
+  [olusturDugme.href, olusturDugme.textContent] = OLUSTURMA[hizmetSec.value];
   anahtar1.type = cf ? "text" : "password";
   anahtar1.placeholder = cf ? "Cloudflare Account ID (32 karakter)" : "Gemini API anahtarı (AIza…)";
   anahtar2.hidden = !cf;
@@ -270,12 +277,14 @@ const sayfaTemizle = h("div", {},
 const sayfaApi = h("div", {},
   h("section", { class: "kart" }, h("h2", {}, "API hesapları"), kasaDurum, hesapListesi),
   h("section", { class: "kart" }, h("h2", {}, "Hesap ekle"),
-    h("div", { class: "hesap-ekle" }, h("label", {}, "Servis", hizmetSec), hesapAd, anahtar1, anahtar2,
+    h("div", { class: "hesap-ekle" }, h("label", {}, "Servis", hizmetSec), h("div", { class: "satir" }, olusturDugme), hesapAd, anahtar1, anahtar2,
       h("div", { class: "satir" }, ekleDugme), ekleDurum)),
   h("section", { class: "kart" }, h("h2", {}, "Anahtarlar nereden alınır?"),
     h("ul", { class: "notlar" },
-      h("li", {}, h("b", {}, "Gemini (zorunlu): "), "aistudio.google.com/apikey adresinden ücretsiz anahtar oluştur. Döküm, çeviri ve seslendirme için kullanılır."),
-      h("li", {}, h("b", {}, "Cloudflare Workers AI (önerilir): "), "Account ID ve Workers AI izinli bir API token. Okumayı dinleyip blok sınırlarını bulur; yoksa sınırlar duraklamalardan tahmin edilir."),
+      h("li", {}, h("b", {}, "Gemini (zorunlu): "), "ücretsiz anahtar; döküm, çeviri ve seslendirme için kullanılır. ",
+        h("a", { href: OLUSTURMA.gemini[0], target: "_blank", rel: "noopener" }, "Anahtar oluştur")),
+      h("li", {}, h("b", {}, "Cloudflare Workers AI (önerilir): "), "Account ID ve Workers AI izinli bir API token. Okumayı dinleyip blok sınırlarını bulur; yoksa sınırlar duraklamalardan tahmin edilir. ",
+        h("a", { href: OLUSTURMA.cloudflare[0], target: "_blank", rel: "noopener" }, "Token oluştur")),
       h("li", {}, "Aynı servise birden çok hesap ekleyebilirsin: kotası dolan hesabın yerine sıradaki kullanılır."),
       h("li", {}, "Anahtarlar yalnızca bu bilgisayarda, Belgeler\\YouDub\\Ayarlar\\api-hesaplari.txt dosyasında durur; ekranda yalnızca hesap adları görünür."))));
 
