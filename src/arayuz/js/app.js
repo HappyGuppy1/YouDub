@@ -1,0 +1,240 @@
+// YouDub arayüzü. Anahtarlar bilgisayardaki yerel sunucudadır (src/sunucu.js); arayüz yalnızca hesap adlarını görür.
+import { h, secenekler, durumYaz, ekranAcik } from "./ortak/dom.js";
+import { ayar, ayarGuncelle } from "./ortak/ayar.js";
+import { kasaAcik, kasaBaglan, kasaYenile, hesapAdlari, hesapEkle, hesapSil } from "./ortak/hesap.js";
+import { MODELLER, SESLER, DILLER } from "./ortak/gemini.js";
+import { dosyadanSes, wavBlob } from "./ortak/ses.js";
+import { sestenDublaj } from "./akis.js";
+import { sureYaz } from "./bloklar.js";
+
+const kok = document.getElementById("gorunum");
+const DIL_ADLARI = { tr: "Türkçe", en: "İngilizce", de: "Almanca", es: "İspanyolca", fr: "Fransızca",
+                     pt: "Portekizce", it: "İtalyanca", ar: "Arapça", ru: "Rusça", ja: "Japonca" };
+const dilListesi = Object.keys(DILLER).map((k) => [k, DIL_ADLARI[k] || k]);
+const indirmeler = [];
+
+// ── API hesapları (yerel sunucu) ────────────────────────────────────────────
+const OTURUM = document.querySelector('meta[name="youdub-oturum"]')?.content || "";
+const sunucuIstegi = async (yol, secenek = {}) => {
+  const yanit = await fetch(yol, { ...secenek, headers: { ...(secenek.headers || {}), Authorization: `Bearer ${OTURUM}` } });
+  const govde = await yanit.json().catch(() => null);
+  if (!yanit.ok) throw new Error(govde?.hata || `Yerel sunucu hatası (${yanit.status}).`);
+  return govde;
+};
+const kasaDurum = h("p", { class: "durum" });
+const hesapListesi = h("div", { class: "hesap-grubu" });
+const hizmetSec = h("select", {}, secenekler([["gemini", "Gemini (zorunlu)"], ["cloudflare", "Cloudflare Workers AI (önerilir)"]], "gemini"));
+const hesapAd = h("input", { type: "text", placeholder: "Hesap adı (ör. kişisel)", autocomplete: "off" });
+const anahtar1 = h("input", { type: "password", placeholder: "Gemini API anahtarı (AIza…)", autocomplete: "off" });
+const anahtar2 = h("input", { type: "password", placeholder: "Cloudflare API token", autocomplete: "off", hidden: true });
+const ekleDurum = h("p", { class: "durum" });
+hizmetSec.onchange = () => {
+  const cf = hizmetSec.value === "cloudflare";
+  anahtar1.type = cf ? "text" : "password";
+  anahtar1.placeholder = cf ? "Cloudflare Account ID (32 karakter)" : "Gemini API anahtarı (AIza…)";
+  anahtar2.hidden = !cf;
+};
+const ekleDugme = h("button", { class: "dugme birincil kucuk", onclick: async () => {
+  ekleDugme.disabled = true;
+  durumYaz(ekleDurum, "Anahtar deneniyor…");
+  try {
+    const cf = hizmetSec.value === "cloudflare";
+    await hesapEkle(hizmetSec.value, hesapAd.value, cf ? { cf_account_id: anahtar1.value, cf_token: anahtar2.value } : { gemini_key: anahtar1.value });
+    anahtar1.value = anahtar2.value = hesapAd.value = "";
+    durumYaz(ekleDurum, "✅ Hesap eklendi.", "tamam");
+    kasaGoster();
+  } catch (hata) { durumYaz(ekleDurum, hata.message, "hata"); }
+  finally { ekleDugme.disabled = false; }
+} }, "Hesabı ekle");
+const iceAktarDugme = h("button", { class: "dugme kucuk", onclick: async () => {
+  try {
+    const { mesaj } = await sunucuIstegi("/ice-aktar", { method: "POST" });
+    await kasaYenile();
+    kasaGoster();
+    durumYaz(ekleDurum, mesaj, "tamam");
+  } catch (hata) { durumYaz(ekleDurum, hata.message, "hata"); }
+} }, "StudioFlow / Viral Radar'dan içe aktar");
+
+function kasaGoster(mesaj = "") {
+  const g = hesapAdlari("gemini"), c = hesapAdlari("cloudflare");
+  hesapListesi.replaceChildren(...[["gemini", "Gemini", g], ["cloudflare", "Cloudflare", c]].flatMap(([hizmet, etiket, adlar]) =>
+    adlar.map((ad) => h("div", { class: "hesap-satir" }, h("span", { class: "bosluk" }, `${etiket} · ${ad}`),
+      h("button", { class: "dugme kucuk", onclick: async () => {
+        if (!confirm(`${etiket} '${ad}' hesabı silinsin mi?`)) return;
+        try { await hesapSil(hizmet, ad); kasaGoster(); } catch (hata) { durumYaz(ekleDurum, hata.message, "hata"); }
+      } }, "Sil")))));
+  hesapListesi.hidden = !(g.length + c.length);
+  if (!kasaAcik()) { basla.disabled = true; return durumYaz(kasaDurum, mesaj || "Yerel sunucuya bağlanılamadı; programı yeniden başlat.", "hata"); }
+  durumYaz(kasaDurum, `Gemini: ${g.length} hesap · Cloudflare: ${c.length} hesap`
+    + (g.length ? "" : " · Başlamak için bir Gemini hesabı ekle.")
+    + (c.length ? "" : " · Cloudflare yoksa blok sınırları duraklamalardan tahmin edilir."), g.length ? "tamam" : "hata");
+  basla.disabled = !g.length;
+}
+
+// ── Dublaj ayarları ─────────────────────────────────────────────────────────
+const dosyaGirdi = h("input", { type: "file", accept: "audio/*,video/*" });
+const kaynakDil = h("select", {}, secenekler(dilListesi, ayar.dublajKaynak || "tr"));
+const hedefDil = h("select", {}, secenekler(dilListesi, ayar.dublajHedef || "tr"));
+const model = h("select", {}, secenekler(MODELLER.map((m) => [m, m]), ayar.model && MODELLER.includes(ayar.model) ? ayar.model : MODELLER[0]));
+const sesSec = h("select", {}, secenekler(SESLER.map((s) => [s, s]), ayar.dublajSes || "Charon"));
+const stil = h("input", { type: "text", value: ayar.dublajStil || "Doğal, sıcak, sohbet eder gibi; YouTube anlatımı.", placeholder: "Ses yönergesi" });
+const basla = h("button", { class: "dugme birincil genis", onclick: calistir }, "🎙 Dublajı oluştur");
+const durdur = h("button", { class: "dugme kucuk", hidden: true, onclick: () => { iptalEt = true; } }, "Durdur");
+const durum = h("p", { class: "durum" });
+const gunluk = h("pre", { class: "gunluk" });
+const sonuc = h("div", { class: "kart", hidden: true });
+let iptalEt = false;
+
+function yaz(satir) {
+  gunluk.textContent += (gunluk.textContent ? "\n" : "") + `[${new Date().toLocaleTimeString("tr-TR")}] ${satir}`;
+  gunluk.scrollTop = gunluk.scrollHeight;
+}
+
+const videoMu = (dosya) => dosya.type.startsWith("video") || /\.(mp4|mov|m4v|webm|mkv)$/i.test(dosya.name);
+
+/** Dosyanın oynatıcıdaki süresi (sn); okunamazsa 0. Dublaj tam bu uzunlukta yazılır. */
+async function medyaSuresi(dosya) {
+  const el = document.createElement(videoMu(dosya) ? "video" : "audio");
+  const url = URL.createObjectURL(dosya);
+  try {
+    return await new Promise((coz) => {
+      el.preload = "metadata";
+      el.onloadedmetadata = () => coz(Number.isFinite(el.duration) ? el.duration : 0);
+      el.onerror = () => coz(0);
+      setTimeout(() => coz(0), 15000);
+      el.src = url;
+    });
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+function indirme(blob, ad, etiket) {
+  const url = URL.createObjectURL(blob);
+  indirmeler.push(url);
+  return h("a", { class: "dugme kucuk", href: url, download: ad }, etiket);
+}
+
+async function calistir() {
+  const dosya = dosyaGirdi.files?.[0];
+  if (!dosya) return durumYaz(durum, "Önce bir ses ya da video dosyası seç.", "hata");
+  ayarGuncelle({ dublajKaynak: kaynakDil.value, dublajHedef: hedefDil.value, model: model.value, dublajSes: sesSec.value, dublajStil: stil.value });
+  basla.disabled = true; durdur.hidden = false; iptalEt = false;
+  sonuc.hidden = true; gunluk.textContent = "";
+  indirmeler.splice(0).forEach((u) => URL.revokeObjectURL(u));
+  durumYaz(durum, "Çalışıyor… Ekranı açık tut.");
+  const t0 = performance.now();
+  try {
+    await ekranAcik(async () => {
+      yaz(`Dosya çözülüyor: ${dosya.name} (${(dosya.size / 1048576).toFixed(1)} MB)…`);
+      const hedefSure = await medyaSuresi(dosya);
+      const { pcm, hiz } = await dosyadanSes(await dosya.arrayBuffer());
+      yaz(`Dosya süresi: ${hedefSure ? sureYaz(hedefSure) : "okunamadı"} · çözülen ses: ${sureYaz(pcm.length / hiz)} · ${hiz} Hz`);
+      const s = await sestenDublaj({
+        kaynakPcm: pcm, kaynakHiz: hiz, hedefSure, dosyaKimligi: `${dosya.name}|${dosya.size}|${dosya.lastModified}`,
+        secenek: { kaynakDil: kaynakDil.value, hedefDil: hedefDil.value, dilAdi: DILLER[hedefDil.value],
+                   model: model.value, ses: sesSec.value, stil: stil.value },
+        bildir: yaz, iptal: () => iptalEt,
+      });
+      sonucGoster(s, dosya);
+      durumYaz(durum, `✅ Tamam (${Math.round((performance.now() - t0) / 1000)} sn).`, "tamam");
+    });
+  } catch (hata) {
+    yaz("❌ " + hata.message);
+    durumYaz(durum, "❌ " + hata.message, "hata");
+  } finally {
+    basla.disabled = !kasaAcik(); durdur.hidden = true;
+  }
+}
+
+async function diskeYaz(klasor, dosyalar) {
+  let sonYol = "";
+  for (const [ad, blob] of dosyalar) {
+    const { klasor: yol } = await sunucuIstegi(`/kaydet?klasor=${encodeURIComponent(klasor)}&ad=${encodeURIComponent(ad)}`,
+      { method: "POST", body: blob });
+    sonYol = yol;
+  }
+  return sonYol;
+}
+
+function sonucGoster(s, dosya) {
+  const ad = dosya.name.replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N} _.\-()]+/gu, "_").slice(0, 60) + `-dublaj-${hedefDil.value}`;
+  const an = new Date(), damga = `${an.getFullYear()}${String(an.getMonth() + 1).padStart(2, "0")}${String(an.getDate()).padStart(2, "0")}-${String(an.getHours()).padStart(2, "0")}${String(an.getMinutes()).padStart(2, "0")}${String(an.getSeconds()).padStart(2, "0")}`;
+  const klasor = `${ad}-${damga}`;
+  const wav = wavBlob(s.pcm, s.hiz);
+  const kayitDurum = h("p", { class: "durum" }, "Belgeler\\YouDub\\Ciktilar klasörüne kaydediliyor…");
+  diskeYaz(klasor, [[ad + ".wav", wav], [ad + ".srt", new Blob([s.srt])], [ad + ".txt", new Blob([s.metinler.join("\n") + "\n"])],
+                    [ad + "-dokum.txt", new Blob([s.ham.map((k) => k[2]).join(" ") + "\n"])]])
+    .then((yol) => durumYaz(kayitDurum, "💾 Kaydedildi: " + yol, "tamam"))
+    .catch((hata) => durumYaz(kayitDurum, "Kaydedilemedi: " + hata.message, "hata"));
+  const klasorAc = h("button", { class: "dugme kucuk", onclick: () => sunucuIstegi(`/klasoru-ac?klasor=${encodeURIComponent(klasor)}`, { method: "POST" }).catch(() => {}) }, "📂 Klasörü aç");
+  const sesUrl = URL.createObjectURL(wav);
+  indirmeler.push(sesUrl);
+  const dublajSes = h("audio", { controls: true, src: sesUrl });
+  const fark = Math.abs(s.cikisSure - s.toplam);
+  const ayni = fark <= 1 / s.hiz + 1e-9;
+  const kaynakMedya = h(videoMu(dosya) ? "video" : "audio", { controls: true, src: URL.createObjectURL(dosya), playsinline: true });
+  indirmeler.push(kaynakMedya.src);
+  const kaynakSure = h("b", {}, "…");
+  kaynakMedya.addEventListener("loadedmetadata", () => { kaynakSure.textContent = sureYaz(kaynakMedya.duration); }, { once: true });
+
+  // Kaynakla birlikte dinleme: kaynak sessiz, dublaj onunla aynı anda çalar.
+  const birlikte = h("button", { class: "dugme kucuk", onclick: () => {
+    kaynakMedya.muted = true; kaynakMedya.currentTime = 0; dublajSes.currentTime = 0;
+    kaynakMedya.play(); dublajSes.play();
+  } }, "▶ Kaynakla birlikte oynat (kaynak sessiz)");
+
+  const satirlar = s.bloklar.map((b, i) => h("tr", {},
+    h("td", { class: "zaman" }, `${b.bas.toFixed(2)}→${s.yerlesim[i].bas.toFixed(2)}`),
+    h("td", {}, b.text), h("td", {}, s.metinler[i]),
+    h("td", { class: "zaman" }, s.yerlesim[i].hiz > 1.001 ? `${s.yerlesim[i].hiz.toFixed(2)}×` : "")));
+  const dokumMetni = s.ham.map((k) => k[2]).join(" ");
+
+  sonuc.replaceChildren(
+    h("h2", {}, "Sonuç"),
+    h("div", { class: "sure-kutu" },
+      h("div", {}, h("span", {}, "Kaynak dosya"), kaynakSure),
+      h("div", {}, h("span", {}, "Çözülen ses"), h("b", {}, sureYaz(s.sesSure))),
+      h("div", { class: ayni ? "tamam" : "hata" }, h("span", {}, "Dublaj"), h("b", {}, sureYaz(s.cikisSure)))),
+    kayitDurum, h("div", { class: "satir" }, klasorAc),
+    h("p", { class: "soluk" }, `${s.dolgular.length} dolgu kesildi (dökümden ${s.yazilanDolgu}, sesten ${s.sestenDolgu}) · ${s.bloklar.length} blok · hedef ${sureYaz(s.toplam)} · dublaj farkı ${(fark * 1000).toFixed(2)} ms (${ayni ? "birebir" : "TUTMADI"})`),
+    h("label", {}, "Dublaj", dublajSes),
+    h("label", {}, "Kaynak", kaynakMedya),
+    h("div", { class: "satir" }, birlikte),
+    h("div", { class: "satir" },
+      indirme(wav, ad + ".wav", "⬇ WAV"),
+      indirme(new Blob([s.srt], { type: "text/plain" }), ad + ".srt", "⬇ SRT"),
+      indirme(new Blob([s.metinler.join("\n") + "\n"], { type: "text/plain" }), ad + ".txt", "⬇ Dublaj metni"),
+      indirme(new Blob([dokumMetni + "\n"], { type: "text/plain" }), ad + "-dokum.txt", "⬇ Ham döküm")),
+    h("ul", { class: "notlar" }, s.notlar.map((n) => h("li", {}, n))),
+    h("details", {}, h("summary", {}, "Ham döküm (dökümde yazan dolgular kırmızı)"),
+      h("p", {}, s.ham.flatMap((k, i) => [i ? " " : "", s.dolgular.some((d) => d[0] === k[0] && d[1] === k[1])
+        ? h("span", { class: "dolgu" }, k[2]) : k[2]]))),
+    h("details", {}, h("summary", {}, `Bloklar (${s.bloklar.length})`),
+      h("div", { class: "tablo-kap" }, h("table", { class: "tablo" },
+        h("thead", {}, h("tr", {}, h("th", {}, "Orijinal → dublaj (sn)"), h("th", {}, "Orijinal"), h("th", {}, "Dublaj"), h("th", {}, "Hız"))),
+        h("tbody", {}, satirlar)))),
+  );
+  sonuc.hidden = false;
+  sonuc.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// ── Sayfa ───────────────────────────────────────────────────────────────────
+kok.append(
+  h("section", { class: "kart" }, h("h2", {}, "Kaynak ve ses"),
+    h("label", {}, "Ses ya da video dosyası", dosyaGirdi),
+    h("div", { class: "izgara-2" }, h("label", {}, "Konuşma dili", kaynakDil), h("label", {}, "Dublaj dili", hedefDil)),
+    h("p", { class: "soluk" }, "Diller aynıysa çeviri yapılmaz: 'ııı'ları kesilmiş metin yeniden seslendirilir."),
+    h("div", { class: "izgara-2" }, h("label", {}, "Gemini ses modeli", model), h("label", {}, "Ses", sesSec)),
+    h("label", {}, "Ses yönergesi", stil),
+    basla, h("div", { class: "satir" }, durdur), durum, gunluk),
+  sonuc,
+  h("details", { class: "kart", open: !hesapAdlari("gemini").length || undefined },
+    h("summary", {}, h("b", {}, "API hesapları")), kasaDurum, hesapListesi,
+    h("div", { class: "hesap-ekle" }, h("label", {}, "Servis", hizmetSec), hesapAd, anahtar1, anahtar2,
+      h("div", { class: "satir" }, ekleDugme, iceAktarDugme), ekleDurum),
+    h("p", { class: "soluk" }, "Gemini anahtarı: aistudio.google.com/apikey (ücretsiz). Cloudflare: Workers AI izinli API token + Account ID. "
+      + "Anahtarlar yalnızca bu bilgisayarda, Belgeler\\YouDub\\Ayarlar\\api-hesaplari.txt dosyasında durur.")),
+  h("p", { class: "alt-not" }, "YouDub · dosyan bilgisayardan çıkmaz; yalnızca ses parçaları Gemini ve Cloudflare'e gider."),
+);
+kasaBaglan(location.origin, OTURUM).then(() => kasaGoster()).catch((hata) => kasaGoster(hata.message));
