@@ -1,6 +1,7 @@
 # Windows kurulum dosyasını (YouDub-Setup-x.y.z.exe) üretir.
 #   · Her yüklemede: testler + kurulum dosyası, "Actions" sayfasında indirilebilir (artifact).
-#   · "v" ile başlayan bir etiket gönderilince (ör. v0.1.0): aynı dosya Releases sayfasına da konur.
+#   · main'e yüklemede dosya Releases sayfasına da konur: sürüm adı package.json'daki "version"dan gelir
+#     (ör. v0.1.0). Aynı sürüm yeniden derlenirse dosya güncellenir; yeni sürüm için version'ı artır.
 name: Kurulum dosyası
 
 on:
@@ -40,9 +41,18 @@ jobs:
           path: dist/YouDub-Setup-*.exe
           if-no-files-found: error
 
-      - name: Sürüm yayınla (yalnızca v* etiketinde)
-        if: startsWith(github.ref, 'refs/tags/v')
+      - name: Sürüm numarası
+        id: surum
+        shell: bash
+        run: echo "etiket=v$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Sürüm yayınla (Releases)
+        if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: ${{ steps.surum.outputs.etiket }}
+          name: YouDub ${{ steps.surum.outputs.etiket }}
+          target_commitish: ${{ github.sha }}
           files: dist/YouDub-Setup-*.exe
+          overwrite_files: true
           generate_release_notes: true

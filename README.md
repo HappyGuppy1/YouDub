@@ -63,9 +63,9 @@ npm test            # saf hesapların testleri (ağ gerekmez)
 npm run paketle     # dist\YouDub-Setup-x.y.z.exe üretir (Windows'ta)
 ```
 
-`main` dalına her yüklemede GitHub Actions kurulum dosyasını Windows'ta derler ve **Actions › Artifacts**
-altına koyar. `v` ile başlayan bir etiket gönderince (`git tag v0.1.0 && git push --tags`) dosya
-**Releases** sayfasına da konur.
+`main` dalına her yüklemede GitHub Actions kurulum dosyasını Windows'ta derler, testleri çalıştırır ve
+dosyayı **Releases** sayfasına koyar. Sürüm adı `package.json`'daki `version`'dan gelir (ör. `v0.1.0`); yeni
+sürüm için önce onu artır.
 
 ### Klasör ağacı
 
