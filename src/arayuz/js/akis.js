@@ -5,6 +5,7 @@ import { seslendirDayanikli } from "./ortak/gemini.js";
 import { dinle } from "./ortak/hizalama.js";
 import { kesimNoktalari, dinlemeYeterli, metinAgirligi } from "./kesim.js";
 import { gecisleriYumusat } from "./gecis.js";
+import { susturmaAraliklari, sustur } from "./temizle.js";
 import { tempoDegistir } from "./ortak/tempo.js";
 import { dok } from "./dokum.js";
 import {
@@ -213,6 +214,42 @@ export async function sestenDublaj({ kaynakPcm, kaynakHiz, hedefSure, dosyaKimli
     yazilanDolgu: yazilan.length, sestenDolgu: sesten.length,
     pcm, hiz, toplam, sesSure: kaynakPcm.length / kaynakHiz, cikisSure: pcm.length / hiz, bloklar, metinler, yerlesim, dolgular, ham, kelimeler,
     notlar: [...notlar], srt: srtYaz(metinler, yerlesim),
+    dokum: kelimeler.map((k) => k[2]).join(" "),
+  };
+}
+
+/**
+ * Kendi sesinle temizleme (konuşma ve dublaj dili aynıyken): seslendirme yapılmaz. Döküm dolguların yerini
+ * bulur, orijinal kayıtta yalnızca o anlar susturulur. Ses konuşanın kendi sesi kalır; kanallar, örnekleme
+ * hızı, süre ve zamanlama birebir korunur.
+ */
+export async function sesiTemizle({ kanallar, kaynakHiz, hedefSure, dosyaKimligi, secenek, bildir, iptal }) {
+  const notlar = new Set();
+  const mono = new Float32Array(kanallar[0].length);
+  for (const k of kanallar) for (let i = 0; i < mono.length; i++) mono[i] += k[i] / kanallar.length;
+  const toplam = hedefSure > 0 ? hedefSure : mono.length / kaynakHiz;
+
+  const dokumAnahtari = dosyaKimligi + "|" + secenek.kaynakDil;
+  if (!dokumOnbellek.has(dokumAnahtari)) dokumOnbellek.set(dokumAnahtari, await dok({ pcm: mono, hiz: kaynakHiz, dil: secenek.kaynakDil, bildir, iptal }));
+  const ham = dokumOnbellek.get(dokumAnahtari);
+  if (!ham.length) throw new Error("Dosyada konuşma bulunamadı (döküm boş).");
+
+  const { kelimeler, dolgular: yazilan } = dolgulariAyikla(ham);
+  const sesten = sesliBosluklar(kelimeler, mono, kaynakHiz);
+  const araliklar = susturmaAraliklari(ham, sesten);
+  const susturulan = araliklar.reduce((t, [a, b]) => t + (b - a), 0);
+  bildir?.(`Döküm tamam: ${kelimeler.length} kelime · dökümde yazan dolgu: ${yazilan.length} · sesten bulunan: ${sesten.length} · ${araliklar.length} yer susturuluyor (${susturulan.toFixed(1)} sn)…`);
+
+  const n = Math.round(toplam * kaynakHiz);
+  const temiz = sustur(kanallar, kaynakHiz, araliklar, n);
+  const bloklar = bloklariKur(kelimeler, [...yazilan, ...sesten]);
+  const yerlesim = bloklar.map((b) => ({ bas: b.bas, hiz: 1, sure: b.son - b.bas, tasma: 0 }));
+  notlar.add(`${araliklar.length} yer susturuldu, toplam ${susturulan.toFixed(1)} sn; geri kalan her şey orijinal kayıt`);
+  if (kanallar.length > 1) notlar.add(`${kanallar.length} kanal korundu`);
+  return {
+    mod: "temizle", kanallar: temiz, pcm: temiz[0], hiz: kaynakHiz, toplam, sesSure: mono.length / kaynakHiz,
+    cikisSure: n / kaynakHiz, bloklar, metinler: bloklar.map((b) => b.text), yerlesim, dolgular: araliklar, ham, kelimeler,
+    yazilanDolgu: yazilan.length, sestenDolgu: sesten.length, notlar: [...notlar], srt: srtYaz(bloklar.map((b) => b.text), yerlesim),
     dokum: kelimeler.map((k) => k[2]).join(" "),
   };
 }

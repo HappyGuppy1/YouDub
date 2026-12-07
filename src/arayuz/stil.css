@@ -432,3 +432,5 @@ body.dublaj { padding-bottom: env(safe-area-inset-bottom); }
 .sayfa > div { display: grid; gap: 14px; }
 .sayfa > div[hidden] { display: none; }
 .sekmeler { border: 0; padding: 0; position: static; background: none; }
+.izgara-1 { display: grid; gap: 12px; }
+.izgara-1[hidden] { display: none; }

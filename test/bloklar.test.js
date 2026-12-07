@@ -41,3 +41,18 @@ test('okuma whisper kelimeleriyle blok sınırlarından kesilir', () => {
   const tahmin = duraklamayaOturt(['Bir iki.', 'Üç dört.', 'Beş.'], ses, hiz);
   assert.equal(tahmin.length, 2);
 });
+
+test('kendi sesinle temizleme: dolgular susturulur, komşu kelimeye dokunulmaz, süre birebir', async () => {
+  const { susturmaAraliklari, sustur } = await import('../src/arayuz/js/temizle.js');
+  const ham = [[0.5, 1.0, 'Bugün'], [1.05, 1.6, 'ııı'], [1.62, 2.0, 'size'], [2.5, 3.0, 'anlatacağım.']];
+  const ar = susturmaAraliklari(ham, [[2.1, 2.4]]);
+  assert.equal(ar.length, 2);
+  assert.ok(ar[0][0] >= 1.0 + 0.01 - 1e-9 && ar[0][1] <= 1.62 - 0.01 + 1e-9, String(ar[0]));
+  const hiz = 48000, n = Math.round(3.2371 * hiz);
+  const sol = new Float32Array(3 * hiz).fill(0.5), sag = new Float32Array(3 * hiz).fill(-0.5);
+  const [a, b] = sustur([sol, sag], hiz, ar, n);
+  assert.equal(a.length, n); assert.equal(b.length, n);
+  assert.equal(a[Math.round(1.3 * hiz)], 0);                // dolgu sessiz
+  assert.equal(a[Math.round(0.8 * hiz)], 0.5);              // önceki kelime aynen
+  assert.equal(b[Math.round(1.8 * hiz)], -0.5);             // sonraki kelime aynen (sağ kanal)
+});

@@ -2,9 +2,13 @@
 
 # YouDub
 
-Videonun ya da ses kaydının konuşmasını yazıya döker, **"eee", "ııı", "hmm"** gibi dolguları keser ve
-konuşmayı yeniden seslendirir (istersen başka bir dile çevirerek). Çıkan dublaj **kaynakla birebir aynı
-sürededir**: her cümle orijinalde başladığı saniyede başlar, kesilen dolguların yeri sessiz kalır.
+Videonun ya da ses kaydının konuşmasındaki **"eee", "ııı", "hmm"** gibi dolguları bulur ve iki iş yapar:
+
+- **🧹 Sesimi temizle** (konuşma ve dublaj dili aynıyken): seslendirme yapılmaz. Kaydında yalnızca dolguların
+  olduğu anlar sessizliğe çevrilir; ses **tamamen senin sesin** kalır, geri kalan her örnek orijinalle aynıdır.
+- **🎙 Dublaj** (dil farklıyken): konuşma o dile çevrilip yapay zekâ sesiyle seslendirilir.
+
+İkisinde de çıktı **kaynakla birebir aynı sürededir**: video senkronu bozulmaz.
 
 > **Sürüm 0.1 (ilk sürüm).** Windows için. Hata bulursan bir [issue](https://github.com/HappyGuppy1/YouDub/issues) aç;
 > **Belgeler\YouDub\Kayitlar\youdub.log** dosyasını eklersen sorunu bulmak kolaylaşır.
@@ -28,6 +32,12 @@ sürededir**: her cümle orijinalde başladığı saniyede başlar, kesilen dolg
 Programı kaldırmak bu klasörü silmez.
 
 ## Nasıl çalışır?
+
+**Sesimi temizle:** ses kelime zamanlarıyla yazıya dökülür; dökümde yazan dolgular ve iki kelime arasındaki
+sesli boşluklar bulunur. Bu anlar, komşu kelimelere taşmadan ve kenarları 12 ms'de yumuşatılarak susturulur.
+Kanallar (stereo) korunur, çıktı 48 kHz WAV'dır.
+
+**Dublaj:**
 
 1. **Döküm:** ses Gemini 3.5 Transcribe ile kelime kelime, zamanlarıyla yazıya dökülür (~5 dakikalık
    parçalar, sessiz yerlerden bölünür).
@@ -93,6 +103,7 @@ YouDub/
 │           ├── bloklar.js        Dolgular, bloklar, pencere/bütçe, yerleştirme, karışım, SRT (saf)
 │           ├── kesim.js          Okumayı blok sınırlarından kesme: whisper eşleşmesi / duraklama ataması (saf)
 │           ├── gecis.js          Okuma geçişlerinde ses yumuşatma (saf)
+│           ├── temizle.js        Kendi sesinle temizleme: dolguları susturma, çok kanallı WAV (saf)
 │           └── ortak/            Servis ve ses yardımcıları
 │               ├── ag.js         Servis isteği, hata sınıflandırma
 │               ├── hesap.js      Hesap havuzu: kota bekleme, sıradaki hesaba geçiş

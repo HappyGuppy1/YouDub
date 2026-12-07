@@ -3,9 +3,10 @@ import { h, secenekler, durumYaz, ekranAcik } from "./ortak/dom.js";
 import { ayar, ayarGuncelle } from "./ortak/ayar.js";
 import { kasaAcik, kasaBaglan, kasaYenile, hesapAdlari, hesapEkle, hesapSil } from "./ortak/hesap.js";
 import { MODELLER, SESLER, DILLER } from "./ortak/gemini.js";
-import { dosyadanSes, wavBlob } from "./ortak/ses.js";
-import { sestenDublaj } from "./akis.js";
-import { sureYaz } from "./bloklar.js";
+import { wavBlob } from "./ortak/ses.js";
+import { sestenDublaj, sesiTemizle } from "./akis.js";
+import { sureYaz, dolguMu } from "./bloklar.js";
+import { wavCokKanal } from "./temizle.js";
 
 const kok = document.getElementById("gorunum");
 const DIL_ADLARI = { tr: "Türkçe", en: "İngilizce", de: "Almanca", es: "İspanyolca", fr: "Fransızca",
@@ -111,6 +112,22 @@ function indirme(blob, ad, etiket) {
   return h("a", { class: "dugme kucuk", href: url, download: ad }, etiket);
 }
 
+/**
+ * Dosyanın sesini kanallarıyla çözer (temizlemede stereo korunur). Çözme 48 kHz'de yapılır: videoların sesi
+ * zaten 48 kHz'dir ve örnekleri değişmeden gelir; başka hızlar 48 kHz'e yükseltilir (duyulur bir fark olmaz).
+ */
+async function sesiCoz(veri) {
+  const Baglam = window.AudioContext || window.webkitAudioContext;
+  let baglam;
+  try { baglam = new Baglam({ sampleRate: 48000 }); } catch { baglam = new Baglam(); }
+  try {
+    const tampon = await baglam.decodeAudioData(veri);
+    return { kanallar: Array.from({ length: tampon.numberOfChannels }, (_, k) => tampon.getChannelData(k).slice()), hiz: tampon.sampleRate };
+  } finally {
+    baglam.close().catch(() => {});
+  }
+}
+
 async function calistir() {
   const dosya = dosyaGirdi.files?.[0];
   if (!dosya) return durumYaz(durum, "Önce bir ses ya da video dosyası seç.", "hata");
@@ -124,14 +141,20 @@ async function calistir() {
     await ekranAcik(async () => {
       yaz(`Dosya çözülüyor: ${dosya.name} (${(dosya.size / 1048576).toFixed(1)} MB)…`);
       const hedefSure = await medyaSuresi(dosya);
-      const { pcm, hiz } = await dosyadanSes(await dosya.arrayBuffer());
-      yaz(`Dosya süresi: ${hedefSure ? sureYaz(hedefSure) : "okunamadı"} · çözülen ses: ${sureYaz(pcm.length / hiz)} · ${hiz} Hz`);
-      const s = await sestenDublaj({
-        kaynakPcm: pcm, kaynakHiz: hiz, hedefSure, dosyaKimligi: `${dosya.name}|${dosya.size}|${dosya.lastModified}`,
+      const { kanallar, hiz } = await sesiCoz(await dosya.arrayBuffer());
+      yaz(`Dosya süresi: ${hedefSure ? sureYaz(hedefSure) : "okunamadı"} · çözülen ses: ${sureYaz(kanallar[0].length / hiz)} · ${hiz} Hz · ${kanallar.length} kanal`);
+      const ortak = { kaynakHiz: hiz, hedefSure, dosyaKimligi: `${dosya.name}|${dosya.size}|${dosya.lastModified}`,
         secenek: { kaynakDil: kaynakDil.value, hedefDil: hedefDil.value, dilAdi: DILLER[hedefDil.value],
                    model: model.value, ses: sesSec.value, stil: stil.value },
-        bildir: yaz, iptal: () => iptalEt,
-      });
+        bildir: yaz, iptal: () => iptalEt };
+      let s;
+      if (temizlemeMi()) {
+        s = await sesiTemizle({ ...ortak, kanallar });
+      } else {
+        const mono = new Float32Array(kanallar[0].length);
+        for (const k of kanallar) for (let i = 0; i < mono.length; i++) mono[i] += k[i] / kanallar.length;
+        s = await sestenDublaj({ ...ortak, kaynakPcm: mono });
+      }
       sonucGoster(s, dosya);
       durumYaz(durum, `✅ Tamam (${Math.round((performance.now() - t0) / 1000)} sn).`, "tamam");
     });
@@ -154,10 +177,12 @@ async function diskeYaz(klasor, dosyalar) {
 }
 
 function sonucGoster(s, dosya) {
-  const ad = dosya.name.replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N} _.\-()]+/gu, "_").slice(0, 60) + `-dublaj-${hedefDil.value}`;
+  const temiz = s.mod === "temizle";
+  const ad = dosya.name.replace(/\.[^.]+$/, "").replace(/[^\p{L}\p{N} _.\-()]+/gu, "_").slice(0, 60) + (temiz ? "-temiz" : `-dublaj-${hedefDil.value}`);
+  const etiket = temiz ? "Temiz ses" : "Dublaj";
   const an = new Date(), damga = `${an.getFullYear()}${String(an.getMonth() + 1).padStart(2, "0")}${String(an.getDate()).padStart(2, "0")}-${String(an.getHours()).padStart(2, "0")}${String(an.getMinutes()).padStart(2, "0")}${String(an.getSeconds()).padStart(2, "0")}`;
   const klasor = `${ad}-${damga}`;
-  const wav = wavBlob(s.pcm, s.hiz);
+  const wav = s.kanallar ? wavCokKanal(s.kanallar, s.hiz) : wavBlob(s.pcm, s.hiz);
   const kayitDurum = h("p", { class: "durum" }, "Belgeler\\YouDub\\Ciktilar klasörüne kaydediliyor…");
   diskeYaz(klasor, [[ad + ".wav", wav], [ad + ".srt", new Blob([s.srt])], [ad + ".txt", new Blob([s.metinler.join("\n") + "\n"])],
                     [ad + "-dokum.txt", new Blob([s.ham.map((k) => k[2]).join(" ") + "\n"])]])
@@ -178,7 +203,7 @@ function sonucGoster(s, dosya) {
   const birlikte = h("button", { class: "dugme kucuk", onclick: () => {
     kaynakMedya.muted = true; kaynakMedya.currentTime = 0; dublajSes.currentTime = 0;
     kaynakMedya.play(); dublajSes.play();
-  } }, "▶ Kaynakla birlikte oynat (kaynak sessiz)");
+  } }, `▶ Kaynakla birlikte oynat (kaynak sessiz, ${etiket.toLocaleLowerCase("tr")} çalar)`);
 
   const satirlar = s.bloklar.map((b, i) => h("tr", {},
     h("td", { class: "zaman" }, `${b.bas.toFixed(2)}→${s.yerlesim[i].bas.toFixed(2)}`),
@@ -191,38 +216,48 @@ function sonucGoster(s, dosya) {
     h("div", { class: "sure-kutu" },
       h("div", {}, h("span", {}, "Kaynak dosya"), kaynakSure),
       h("div", {}, h("span", {}, "Çözülen ses"), h("b", {}, sureYaz(s.sesSure))),
-      h("div", { class: ayni ? "tamam" : "hata" }, h("span", {}, "Dublaj"), h("b", {}, sureYaz(s.cikisSure)))),
+      h("div", { class: ayni ? "tamam" : "hata" }, h("span", {}, etiket), h("b", {}, sureYaz(s.cikisSure)))),
     kayitDurum, h("div", { class: "satir" }, klasorAc),
-    h("p", { class: "soluk" }, `${s.dolgular.length} dolgu kesildi (dökümden ${s.yazilanDolgu}, sesten ${s.sestenDolgu}) · ${s.bloklar.length} blok · hedef ${sureYaz(s.toplam)} · dublaj farkı ${(fark * 1000).toFixed(2)} ms (${ayni ? "birebir" : "TUTMADI"})`),
-    h("label", {}, "Dublaj", dublajSes),
+    h("p", { class: "soluk" }, `${temiz ? `${s.dolgular.length} yer susturuldu` : `${s.dolgular.length} dolgu kesildi`} (dökümden ${s.yazilanDolgu}, sesten ${s.sestenDolgu}) · ${s.bloklar.length} blok · hedef ${sureYaz(s.toplam)} · süre farkı ${(fark * 1000).toFixed(2)} ms (${ayni ? "birebir" : "TUTMADI"})`),
+    h("label", {}, etiket, dublajSes),
     h("label", {}, "Kaynak", kaynakMedya),
     h("div", { class: "satir" }, birlikte),
     h("div", { class: "satir" },
       indirme(wav, ad + ".wav", "⬇ WAV"),
       indirme(new Blob([s.srt], { type: "text/plain" }), ad + ".srt", "⬇ SRT"),
-      indirme(new Blob([s.metinler.join("\n") + "\n"], { type: "text/plain" }), ad + ".txt", "⬇ Dublaj metni"),
+      indirme(new Blob([s.metinler.join("\n") + "\n"], { type: "text/plain" }), ad + ".txt", temiz ? "⬇ Temiz metin" : "⬇ Dublaj metni"),
       indirme(new Blob([dokumMetni + "\n"], { type: "text/plain" }), ad + "-dokum.txt", "⬇ Ham döküm")),
     h("ul", { class: "notlar" }, s.notlar.map((n) => h("li", {}, n))),
     h("details", {}, h("summary", {}, "Ham döküm (dökümde yazan dolgular kırmızı)"),
-      h("p", {}, s.ham.flatMap((k, i) => [i ? " " : "", s.dolgular.some((d) => d[0] === k[0] && d[1] === k[1])
-        ? h("span", { class: "dolgu" }, k[2]) : k[2]]))),
+      h("p", {}, s.ham.flatMap((k, i) => [i ? " " : "", dolguMu(k[2]) ? h("span", { class: "dolgu" }, k[2]) : k[2]]))),
     h("details", {}, h("summary", {}, `Bloklar (${s.bloklar.length})`),
       h("div", { class: "tablo-kap" }, h("table", { class: "tablo" },
-        h("thead", {}, h("tr", {}, h("th", {}, "Orijinal → dublaj (sn)"), h("th", {}, "Orijinal"), h("th", {}, "Dublaj"), h("th", {}, "Hız"))),
+        h("thead", {}, h("tr", {}, h("th", {}, `Orijinal → ${etiket.toLocaleLowerCase("tr")} (sn)`), h("th", {}, "Orijinal"), h("th", {}, etiket), h("th", {}, "Hız"))),
         h("tbody", {}, satirlar)))),
   );
   sonuc.hidden = false;
   sonuc.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
+// Ses ayarları yalnızca yapay zekâ dublajında gerekir; dil aynıyken kayıt kendi sesinle temizlenir.
+const sesAyarlari = h("div", { class: "izgara-1" },
+  h("div", { class: "izgara-2" }, h("label", {}, "Gemini ses modeli", model), h("label", {}, "Ses", sesSec)),
+  h("label", {}, "Ses yönergesi", stil));
+const temizlemeMi = () => kaynakDil.value === hedefDil.value;
+function kipGoster() {
+  const temiz = temizlemeMi();
+  sesAyarlari.hidden = temiz;
+  basla.textContent = temiz ? "🧹 Sesimi temizle" : "🎙 Dublajı oluştur";
+}
+kaynakDil.addEventListener("change", kipGoster);
+hedefDil.addEventListener("change", kipGoster);
+
 // ── Sayfalar: Dublaj · API hesapları ───────────────────────────────────────
 const sayfaDublaj = h("div", {},
   h("section", { class: "kart" }, h("h2", {}, "Kaynak ve ses"), hesapUyari,
     h("label", {}, "Ses ya da video dosyası", dosyaGirdi),
     h("div", { class: "izgara-2" }, h("label", {}, "Konuşma dili", kaynakDil), h("label", {}, "Dublaj dili", hedefDil)),
-    h("p", { class: "soluk" }, "Diller aynıysa çeviri yapılmaz: 'ııı'ları kesilmiş metin yeniden seslendirilir."),
-    h("div", { class: "izgara-2" }, h("label", {}, "Gemini ses modeli", model), h("label", {}, "Ses", sesSec)),
-    h("label", {}, "Ses yönergesi", stil),
+    sesAyarlari,
     basla, h("div", { class: "satir" }, durdur), durum, gunluk),
   sonuc,
   h("p", { class: "alt-not" }, "YouDub · dosyan bilgisayardan çıkmaz; yalnızca ses parçaları Gemini ve Cloudflare'e gider."));
@@ -249,6 +284,7 @@ function sayfaGoster() {
 window.addEventListener("hashchange", sayfaGoster);
 kok.append(sayfaDublaj, sayfaApi);
 sayfaGoster();
+kipGoster();
 kasaBaglan(location.origin, OTURUM)
   .then(() => { kasaGoster(); if (!hesapAdlari("gemini").length && !location.hash) location.hash = "#api"; })
   .catch((hata) => kasaGoster(hata.message));
