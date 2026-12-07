@@ -1,5 +1,4 @@
 // Sesten dublaj akışı: döküm → dolgu kesme → bloklar → (çeviri) → seslendirme → yerleştirme → birebir süre.
-// Masaüstü StudioFlow'daki "Araçlar › Sesten dublaja" ile aynı sıra ve kurallar.
 import { zamanAsimi, zamanAsimiMi, geminiHatasi, hizmetIstegi } from "./ortak/ag.js";
 import { hesaplarla, hesapVar } from "./ortak/hesap.js";
 import { seslendirDayanikli } from "./ortak/gemini.js";
@@ -99,7 +98,7 @@ async function seslendir(metin, secenek, bildir, iptal) {
 }
 
 /**
- * Tek okumayı blok sınırlarından keser (masaüstündeki gibi): okuma whisper ile dinlenir, kelimeler metinle
+ * Tek okumayı blok sınırlarından keser: okuma whisper ile dinlenir, kelimeler metinle
  * eşlenir, sınır en sessiz noktaya oturur. Whisper yoksa ya da yanlış duyduysa sınırlar gerçek duraklamalara
  * (bütün sınırlar birlikte, dinamik programlama) oturtulur. Her bloğun kenar sessizliği kırpılır.
  */

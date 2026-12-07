@@ -1,6 +1,6 @@
 {
   "name": "youdub",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Sesi yazıya döker, 'ııı' gibi dolguları keser ve dublajı kaynakla birebir aynı sürede kurar",
   "main": "src/main.js",
   "type": "module",

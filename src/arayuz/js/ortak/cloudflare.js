@@ -3,8 +3,7 @@
 import { base64Coz } from "./ses.js";
 import { zamanAsimi, zamanAsimiMi, hataKur, hizmetIstegi, kasaMi } from "./ag.js";
 
-// `adim`: boyutun oturtulduğu kat. `alanlar`: modelin kabul ettiği ek ayarlar (masaüstündeki `CF_MODELS` ile aynı
-// adlar ve aralıklar). FLUX.2 klein adım ve guidance'ı yok sayar; bu yüzden onda alan yoktur.
+// `adim`: boyutun oturtulduğu kat. `alanlar`: modelin kabul ettiği ek ayarlar. FLUX.2 klein adım ve guidance'ı yok sayar; bu yüzden onda alan yoktur.
 export const MODELLER = [
   { kimlik: "@cf/black-forest-labs/flux-2-klein-4b", ad: "FLUX.2 klein 4B (önerilen)", cokParcali: true, adim: 16, alanlar: [] },
   { kimlik: "@cf/black-forest-labs/flux-1-schnell", ad: "FLUX.1 schnell (1024×1024 sabit)", sabitBoyut: true,
@@ -95,7 +94,7 @@ export async function gorselUret({ araci, hesap, token, model, prompt, negatif, 
 /**
  * Sesi whisper ile dinler; yanıtın `result` nesnesini döndürür (`segments[].words[]`: kelime zamanları).
  * `ses`: base64 ses dosyası. Metin ipucu (`initial_prompt`) bilinçli olarak gönderilmez: model ipucunu
- * "zaten yazılmış" sanıp sesi çözmeyi bırakıyor (masaüstünde ölçüldü).
+ * "zaten yazılmış" sanıp sesi çözmeyi bırakıyor.
  */
 export async function konusmaTani({ araci, hesap, token, ses, dil }) {
   const govde = { audio: ses };

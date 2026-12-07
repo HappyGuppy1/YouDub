@@ -1,13 +1,8 @@
-// Hesap havuzu (StudioFlow Mobil'den). YouDub'da "kasa" bilgisayardaki yerel sunucudur (src/sunucu.js):
+// Hesap havuzu. Buradaki "kasa" bilgisayardaki yerel sunucudur (src/sunucu.js):
 // anahtarlar Belgeler\YouDub\Ayarlar\api-hesaplari.txt dosyasında durur, arayüz yalnızca hesap ADLARINI görür.
+// Servis modüllerine anahtar yerine `{ kasa: { adres, parola, hesap } }` gider ve istek kasadan geçer (bkz. ag.js `hizmetIstegi`).
 //
-// Kasa bağlantısı ve hesap havuzu.
-//
-// API anahtarları yalnızca kasada (kullanıcının kendi Cloudflare Worker'ı, bkz. araci/kasa.js) durur.
-// Telefonda yalnızca kasa adresi, kasa parolası ve hesap ADLARI bulunur. Servis modüllerine anahtar
-// yerine `{ kasa: { adres, parola, hesap } }` gider ve istek kasadan geçer (bkz. ag.js `hizmetIstegi`).
-//
-// Havuz mantığı masaüstü StudioFlow ile aynıdır: denemeler aktif hesaptan başlar, çalışan hesap aktif
+// Havuz mantığı: denemeler aktif hesaptan başlar, çalışan hesap aktif
 // olur; kota uyarısı veren hesap kotası yenilenene kadar kullanılmaz, anahtarı reddedilen hesap bu
 // oturumda atlanır.
 import { ayar, ayarGuncelle } from "./ayar.js";

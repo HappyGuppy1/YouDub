@@ -1,6 +1,4 @@
 // Sesten dublaj · saf hesaplar (DOM ve ağ yok; Node'da da test edilir).
-// Masaüstü StudioFlow'daki `altyazi/sesten_yazi.py`, `altyazi/sesten_dublaj.py` ve
-// `proje/katmanlar/sahne_dublaji.py` ile aynı kurallar.
 
 // ── Dolgular ────────────────────────────────────────────────────────────────
 // "eee", "ııı", "hmm", "aa", "ıh", "ööm" ve uzatmaları. Noktalama atılıp karşılaştırılır.
@@ -61,7 +59,7 @@ export function sesliBosluklar(kelimeler, pcm, hiz, enAz = DOLGU_BOSLUGU) {
   return sonuc;
 }
 
-/** Bozuk kelime zamanlarını komşularından düzeltir (bkz. masaüstü `yazi_gemini.zamanlari_duzelt`). */
+/** Bozuk kelime zamanlarını komşularından düzeltir. */
 export function zamanlariDuzelt(kelimeler, sure) {
   const bas = kelimeler.map((k) => k[0]), son = kelimeler.map((k) => k[1]);
   const aykiri = new Set();

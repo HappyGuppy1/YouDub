@@ -1,4 +1,4 @@
-// Okuma geçişlerinde ses yüksekliği yumuşatma: masaüstü StudioFlow `saglayicilar/ses_gecis.py` ile aynı.
+// Okuma geçişlerinde ses yüksekliği yumuşatma.
 //
 // Gemini her okumayı ayrı üretir; yeni okuma çoğu zaman öncekinin sonundan daha yüksek sesle başlar
 // (+2,5…+6,9 dB ölçüldü). Her okuma başında önceki 8 sn ile sonraki 8 sn'nin konuşma seviyesi karşılaştırılır;

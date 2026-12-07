@@ -1,5 +1,4 @@
-// Tek okumayı blok sınırlarından kesme: masaüstü StudioFlow `proje/katmanlar/sahne_dublaji.py`
-// (kesim_noktalari, _duraklamaya_oturt, _duraklama_atamasi, belirtecler) ile aynı algoritma.
+// Tek okumayı blok sınırlarından kesme.
 //
 // Bloklar büyük parçalar hâlinde **tek seferde** okunur (tını sabit kalır, istek sayısı ~20 kat düşer);
 // okuma whisper ile dinlenir ve blok sınırlarından kesilir. Whisper yoksa ya da yanlış duyduysa sınırlar

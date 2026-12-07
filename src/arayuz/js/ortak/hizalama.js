@@ -1,6 +1,5 @@
 // Kelime zamanlaması: ses Cloudflare whisper ile dinlenir, duyulan kelimeler metnin kelimeleriyle
-// eşlenir. Böylece sahne geçişleri ve altyazı, sesin gerçek akışına oturur (masaüstündeki
-// `altyazi/hizalama.py` ile aynı model ve aynı yaklaşım).
+// eşlenir. Böylece sahne geçişleri ve altyazı, sesin gerçek akışına oturur.
 import { konusmaTani } from "./cloudflare.js";
 
 const DINLEME_HIZI = 16000;       // whisper'a gönderilen örnekleme hızı

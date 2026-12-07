@@ -1,4 +1,4 @@
-// API hesapları: StudioFlow ve Viral Radar ile AYNI dosya biçimi, hizmet başına birden çok hesap.
+// API hesapları: hizmet başına birden çok hesap, düz metin dosyada.
 //
 // Yer: Belgeler\YouDub\Ayarlar\api-hesaplari.txt
 //     gemini.aktif = ana
@@ -9,7 +9,7 @@
 // Anahtarlar hiçbir zaman arayüze gönderilmez ve günlüğe yazılmaz; arayüz yalnızca hesap ADLARINI görür.
 import fs from 'node:fs';
 import path from 'node:path';
-import { DOSYA, DIGER_HESAP_DOSYALARI } from './yollar.js';
+import { DOSYA } from './yollar.js';
 
 const BASLIK = '# YouDub API hesapları. Bu dosyayı paylaşma.\n';
 export const HIZMETLER = {
@@ -106,25 +106,4 @@ export function sil(hizmet, ad) {
   if (veri[`${hizmet}.aktif`] === ad) delete veri[`${hizmet}.aktif`];
   yaz(veri);
   return Object.keys(hesaplar(hizmet));
-}
-
-/** StudioFlow / Viral Radar'ın hesap dosyalarındaki Gemini ve Cloudflare hesaplarını kopyalar (var olanlara dokunmaz). */
-export function iceAktar() {
-  const veri = oku(), rapor = [];
-  for (const [program, yol] of DIGER_HESAP_DOSYALARI) {
-    if (!fs.existsSync(yol)) continue;
-    const diger = dosyaOku(yol);
-    let adet = 0;
-    for (const hizmet of Object.keys(HIZMETLER)) {
-      for (const [ad, deger] of Object.entries(listele(diger, hizmet))) {
-        if (Object.keys(veri).some(k => k.startsWith(`${hizmet}.${ad}.`))) continue;
-        deger.split(' ').forEach((p, i) => { veri[`${hizmet}.${ad}.${HIZMETLER[hizmet].alanlar[i]}`] = p; });
-        if (!veri[`${hizmet}.aktif`]) veri[`${hizmet}.aktif`] = ad;
-        adet++;
-      }
-    }
-    rapor.push(`${program}: ${adet} hesap`);
-  }
-  yaz(veri);
-  return rapor.length ? rapor.join(' · ') : 'StudioFlow ya da Viral Radar hesap dosyası bulunamadı.';
 }

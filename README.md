@@ -14,8 +14,8 @@ sürededir**: her cümle orijinalde başladığı saniyede başlar, kesilen dolg
 1. [Releases](https://github.com/HappyGuppy1/YouDub/releases) sayfasından son sürümün
    **`YouDub-Setup-x.y.z.exe`** dosyasını indir.
 2. Çift tıkla, kurulumu tamamla. Masaüstüne ve Başlat menüsüne **YouDub** kısayolu gelir.
-3. Program açılınca **API hesapları** bölümünden bir Gemini anahtarı ekle (ücretsiz). StudioFlow ya da
-   Viral Radar kullanıyorsan **İçe aktar** düğmesi hesaplarını oradan kopyalar.
+3. Program açılınca üstteki **🔑 API hesapları** sayfasından bir Gemini anahtarı ekle
+   ([ücretsiz anahtar](https://aistudio.google.com/apikey)). İstersen bir Cloudflare Workers AI hesabı da ekle.
 
 İlk açılışta program, kendi klasörünü **Belgeler\YouDub** altında oluşturur:
 
@@ -81,19 +81,19 @@ YouDub/
 │   ├── gelistirici.js            Electron'suz çalıştırma (npm run sunucu)
 │   ├── cekirdek/
 │   │   ├── yollar.js             Belgeler\YouDub klasörleri ve günlük
-│   │   └── hesaplar.js           api-hesaplari.txt: ekle / sil / dene / StudioFlow'dan içe aktar
+│   │   └── hesaplar.js           api-hesaplari.txt: ekle / sil / anahtarı dene
 │   └── arayuz/
 │       ├── index.html            Tek sayfa
-│       ├── stil.css              Görünüm (StudioFlow Mobil ile aynı renkler)
+│       ├── stil.css              Görünüm
 │       ├── youdub.ico / .png     Program simgesi
 │       └── js/
-│           ├── app.js            Ekran: kaynak, ayarlar, ilerleme, sonuç, hesaplar
+│           ├── app.js            İki sayfa: 🎙 Dublaj (kaynak, ayarlar, sonuç) · 🔑 API hesapları
 │           ├── akis.js           Ana akış: döküm → dolgu → blok → çeviri → okuma → yerleştirme
 │           ├── dokum.js          Gemini 3.5 Transcribe ile kelime zamanlı döküm
 │           ├── bloklar.js        Dolgular, bloklar, pencere/bütçe, yerleştirme, karışım, SRT (saf)
 │           ├── kesim.js          Okumayı blok sınırlarından kesme: whisper eşleşmesi / duraklama ataması (saf)
 │           ├── gecis.js          Okuma geçişlerinde ses yumuşatma (saf)
-│           └── ortak/            StudioFlow Mobil'den alınan modüller
+│           └── ortak/            Servis ve ses yardımcıları
 │               ├── ag.js         Servis isteği, hata sınıflandırma
 │               ├── hesap.js      Hesap havuzu: kota bekleme, sıradaki hesaba geçiş
 │               ├── gemini.js     Gemini seslendirme (TTS)
@@ -115,8 +115,6 @@ YouDub/
   istek reddedilir. Yalnızca Gemini ve Cloudflare Workers AI adreslerine istek iletir.
 - Kaynak dosya bilgisayardan çıkmaz; servislere yalnızca ses parçaları gider.
 
-`bloklar.js`, `kesim.js` ve `gecis.js` masaüstü [StudioFlow](https://github.com/HappyGuppy1/StudioFlow)'un
-dublaj kodunun (`sahne_dublaji.py`, `ses_gecis.py`) JavaScript karşılığıdır; aynı girdilerde aynı sonucu verir.
 
 ## Lisans
 

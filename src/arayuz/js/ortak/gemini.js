@@ -1,5 +1,4 @@
 // Gemini TTS: tarayıcıdan doğrudan REST çağrısı (Google bu API'de CORS'a izin verir).
-// Masaüstü StudioFlow'daki `saglayicilar/ses_gemini.py` ile aynı istek biçimi.
 import { base64Coz, dosyadanSes } from "./ses.js";
 import { zamanAsimi, zamanAsimiMi, geminiHatasi, hizmetIstegi, anahtarBos } from "./ag.js";
 

@@ -1,4 +1,4 @@
-// Kullanıcı verisinin yeri: Belgeler\YouDub (Viral Radar ve StudioFlow ile aynı düzen).
+// Kullanıcı verisinin yeri: Belgeler\YouDub.
 // Program kodu kurulum klasöründe; API anahtarları, çıktılar ve günlük burada durur. Kaldırma bu klasöre dokunmaz.
 import fs from 'node:fs';
 import os from 'node:os';
@@ -18,13 +18,6 @@ export const DOSYA = {
   hesaplar: path.join(AYARLAR, 'api-hesaplari.txt'),
   gunluk: path.join(KAYITLAR, 'youdub.log'),
 };
-
-/** İçe aktarılabilecek diğer programların hesap dosyaları (aynı biçim). */
-export const DIGER_HESAP_DOSYALARI = [
-  ['StudioFlow', path.join(belgeler(), 'StudioFlow', 'Ayarlar', 'api-hesaplari.txt')],
-  ['StudioFlow (eski)', 'C:\\Canlandir\\api-hesaplari.txt'],
-  ['Viral Radar', path.join(belgeler(), 'Viral Radar', 'Ayarlar', 'api-hesaplari.txt')],
-];
 
 export function klasorleriHazirla() {
   for (const k of [AYARLAR, CIKTILAR, KAYITLAR]) fs.mkdirSync(k, { recursive: true });

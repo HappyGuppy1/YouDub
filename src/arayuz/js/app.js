@@ -46,15 +46,6 @@ const ekleDugme = h("button", { class: "dugme birincil kucuk", onclick: async ()
   } catch (hata) { durumYaz(ekleDurum, hata.message, "hata"); }
   finally { ekleDugme.disabled = false; }
 } }, "Hesabı ekle");
-const iceAktarDugme = h("button", { class: "dugme kucuk", onclick: async () => {
-  try {
-    const { mesaj } = await sunucuIstegi("/ice-aktar", { method: "POST" });
-    await kasaYenile();
-    kasaGoster();
-    durumYaz(ekleDurum, mesaj, "tamam");
-  } catch (hata) { durumYaz(ekleDurum, hata.message, "hata"); }
-} }, "StudioFlow / Viral Radar'dan içe aktar");
-
 function kasaGoster(mesaj = "") {
   const g = hesapAdlari("gemini"), c = hesapAdlari("cloudflare");
   hesapListesi.replaceChildren(...[["gemini", "Gemini", g], ["cloudflare", "Cloudflare", c]].flatMap(([hizmet, etiket, adlar]) =>
@@ -69,7 +60,12 @@ function kasaGoster(mesaj = "") {
     + (g.length ? "" : " · Başlamak için bir Gemini hesabı ekle.")
     + (c.length ? "" : " · Cloudflare yoksa blok sınırları duraklamalardan tahmin edilir."), g.length ? "tamam" : "hata");
   basla.disabled = !g.length;
+  hesapUyari.hidden = !!g.length;
 }
+
+// Dublaj sayfasında, Gemini hesabı yokken görünen uyarı
+const hesapUyari = h("p", { class: "durum hata", hidden: true }, "Dublaj için önce ",
+  h("a", { href: "#api" }, "API hesapları"), " sayfasından bir Gemini anahtarı ekle.");
 
 // ── Dublaj ayarları ─────────────────────────────────────────────────────────
 const dosyaGirdi = h("input", { type: "file", accept: "audio/*,video/*" });
@@ -219,9 +215,9 @@ function sonucGoster(s, dosya) {
   sonuc.scrollIntoView({ behavior: "smooth", block: "start" });
 }
 
-// ── Sayfa ───────────────────────────────────────────────────────────────────
-kok.append(
-  h("section", { class: "kart" }, h("h2", {}, "Kaynak ve ses"),
+// ── Sayfalar: Dublaj · API hesapları ───────────────────────────────────────
+const sayfaDublaj = h("div", {},
+  h("section", { class: "kart" }, h("h2", {}, "Kaynak ve ses"), hesapUyari,
     h("label", {}, "Ses ya da video dosyası", dosyaGirdi),
     h("div", { class: "izgara-2" }, h("label", {}, "Konuşma dili", kaynakDil), h("label", {}, "Dublaj dili", hedefDil)),
     h("p", { class: "soluk" }, "Diller aynıysa çeviri yapılmaz: 'ııı'ları kesilmiş metin yeniden seslendirilir."),
@@ -229,12 +225,30 @@ kok.append(
     h("label", {}, "Ses yönergesi", stil),
     basla, h("div", { class: "satir" }, durdur), durum, gunluk),
   sonuc,
-  h("details", { class: "kart", open: !hesapAdlari("gemini").length || undefined },
-    h("summary", {}, h("b", {}, "API hesapları")), kasaDurum, hesapListesi,
+  h("p", { class: "alt-not" }, "YouDub · dosyan bilgisayardan çıkmaz; yalnızca ses parçaları Gemini ve Cloudflare'e gider."));
+
+const sayfaApi = h("div", {},
+  h("section", { class: "kart" }, h("h2", {}, "API hesapları"), kasaDurum, hesapListesi),
+  h("section", { class: "kart" }, h("h2", {}, "Hesap ekle"),
     h("div", { class: "hesap-ekle" }, h("label", {}, "Servis", hizmetSec), hesapAd, anahtar1, anahtar2,
-      h("div", { class: "satir" }, ekleDugme, iceAktarDugme), ekleDurum),
-    h("p", { class: "soluk" }, "Gemini anahtarı: aistudio.google.com/apikey (ücretsiz). Cloudflare: Workers AI izinli API token + Account ID. "
-      + "Anahtarlar yalnızca bu bilgisayarda, Belgeler\\YouDub\\Ayarlar\\api-hesaplari.txt dosyasında durur.")),
-  h("p", { class: "alt-not" }, "YouDub · dosyan bilgisayardan çıkmaz; yalnızca ses parçaları Gemini ve Cloudflare'e gider."),
-);
-kasaBaglan(location.origin, OTURUM).then(() => kasaGoster()).catch((hata) => kasaGoster(hata.message));
+      h("div", { class: "satir" }, ekleDugme), ekleDurum)),
+  h("section", { class: "kart" }, h("h2", {}, "Anahtarlar nereden alınır?"),
+    h("ul", { class: "notlar" },
+      h("li", {}, h("b", {}, "Gemini (zorunlu): "), "aistudio.google.com/apikey adresinden ücretsiz anahtar oluştur. Döküm, çeviri ve seslendirme için kullanılır."),
+      h("li", {}, h("b", {}, "Cloudflare Workers AI (önerilir): "), "Account ID ve Workers AI izinli bir API token. Okumayı dinleyip blok sınırlarını bulur; yoksa sınırlar duraklamalardan tahmin edilir."),
+      h("li", {}, "Aynı servise birden çok hesap ekleyebilirsin: kotası dolan hesabın yerine sıradaki kullanılır."),
+      h("li", {}, "Anahtarlar yalnızca bu bilgisayarda, Belgeler\\YouDub\\Ayarlar\\api-hesaplari.txt dosyasında durur; ekranda yalnızca hesap adları görünür."))));
+
+const SAYFALAR = { dublaj: sayfaDublaj, api: sayfaApi };
+function sayfaGoster() {
+  const ad = location.hash.slice(1) in SAYFALAR ? location.hash.slice(1) : "dublaj";
+  for (const [k, el] of Object.entries(SAYFALAR)) el.hidden = k !== ad;
+  document.querySelectorAll(".sekmeler a").forEach((a) => a.classList.toggle("acik", a.getAttribute("href") === "#" + ad));
+  window.scrollTo(0, 0);
+}
+window.addEventListener("hashchange", sayfaGoster);
+kok.append(sayfaDublaj, sayfaApi);
+sayfaGoster();
+kasaBaglan(location.origin, OTURUM)
+  .then(() => { kasaGoster(); if (!hesapAdlari("gemini").length && !location.hash) location.hash = "#api"; })
+  .catch((hata) => kasaGoster(hata.message));

@@ -1,5 +1,4 @@
-// Sesten yazıya: Gemini `gemini-3.5-transcribe` ile kelime zamanlı döküm (masaüstündeki
-// `saglayicilar/yazi_gemini.py` ile aynı istek). Ses ~5 dakikalık parçalara sessiz yerlerden bölünür.
+// Sesten yazıya: Gemini `gemini-3.5-transcribe` ile kelime zamanlı döküm. Ses ~5 dakikalık parçalara sessiz yerlerden bölünür.
 import { zamanAsimi, zamanAsimiMi, geminiHatasi, hizmetIstegi } from "./ortak/ag.js";
 import { hesaplarla } from "./ortak/hesap.js";
 import { yenidenOrnekle, sessizKesim, wavBase64 } from "./ortak/hizalama.js";

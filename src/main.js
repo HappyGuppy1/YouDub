@@ -1,4 +1,4 @@
-// Electron ana süreci: kullanıcı klasörünü hazırlar, yerel sunucuyu başlatır, pencereyi açar (Viral Radar ile aynı yapı).
+// Electron ana süreci: kullanıcı klasörünü hazırlar, yerel sunucuyu başlatır, pencereyi açar.
 import { app, BrowserWindow, Menu, shell, session } from 'electron';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';

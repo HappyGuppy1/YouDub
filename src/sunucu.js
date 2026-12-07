@@ -1,7 +1,6 @@
 // Yerel sunucu: yalnızca 127.0.0.1'e bağlanır. İki işi vardır:
 //   1. Arayüzü (src/arayuz) sunar.
-//   2. "Yerel kasa": StudioFlow Mobil'in Cloudflare kasasıyla (araci/kasa.js) aynı adresleri karşılar. Arayüz isteği
-//      buraya gönderir, sunucu doğru hesabın anahtarını ekleyip Gemini'ye / Cloudflare Workers AI'a iletir.
+//   2. Servis istekleri: arayüz isteği buraya gönderir, sunucu doğru hesabın anahtarını ekleyip Gemini'ye / Cloudflare Workers AI'a iletir.
 //      Anahtarlar Belgeler\YouDub\Ayarlar\api-hesaplari.txt'de durur ve hiçbir yanıtta arayüze dönmez.
 //
 // Her açılışta rastgele bir oturum parolası üretilir ve yalnızca arayüz sayfasına gömülür; parolasız istek reddedilir.
@@ -120,7 +119,6 @@ async function isle(istek, u, oturum) {
       return hata(400, String(h.message || h));
     }
   }
-  if (istek.method === 'POST' && yol === '/ice-aktar') return json(200, { mesaj: hesaplar.iceAktar() });
   if (istek.method === 'POST' && yol === '/kaydet') return kaydet(u, await govdeOku(istek));
   if (istek.method === 'POST' && yol === '/klasoru-ac') return klasoruAc(u);
   if (istek.method === 'POST') return ilet(istek, yol, await govdeOku(istek));
